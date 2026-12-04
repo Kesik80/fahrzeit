@@ -631,6 +631,7 @@ button.calculate { background: var(--primary-color) !important; }
 button.add        { background: var(--info-color) !important; }
 button.clear      { background: var(--danger-color) !important; }
 button.route-back { background: var(--route-back-color) !important; }
+button.route-preview { background: #00897b !important; }
 /* переключатель остаётся на месте */
 .theme-toggle {
 position: fixed;
@@ -1181,6 +1182,11 @@ title="Bearbeitungsmodus" data-svg-icon="editor" data-svg-size="32">
 
 </button>
 <button class="calculate" title="Berechnen" data-svg-icon="calculate" data-svg-size="28">
+
+</button>
+<!-- Просмотр маршрута от точки старта (а не от текущего места): чтобы на карте
+     прикинуть, кого забирать первым -->
+<button class="route-preview" id="btnRoutePreview" title="Route ansehen (ab Startpunkt)" data-svg-icon="map" data-svg-size="28">
 
 </button>
 <button class="route-back" title="Route zurück" data-svg-icon="route-return" data-svg-size="28">
@@ -2052,6 +2058,7 @@ document.getElementById('editFarewellBtn').addEventListener('click', () => this.
 this.elements.addButton.addEventListener('click', () => { this.addParticipant(); });
 this.elements.calculateButton.addEventListener('click', () => this.openGoogleMaps());
 this.elements.routeBackButton.addEventListener('click', () => this.openGoogleMaps(true));
+document.getElementById('btnRoutePreview').addEventListener('click', () => this.previewRoute());
 // Кнопка с часами: короткое нажатие — проверка всех времён через Google, долгое — округление
 this.elements.googleAllButton = document.getElementById('btnGoogleAll');
 if (this.elements.googleAllButton) {
@@ -4584,6 +4591,23 @@ _clearPlaceIds() {
   this.showToast('🔄 Adress-Cache geleert');
 }
 
+// «Route ansehen»: тот же маршрут, что у ракеты, но начало — точка старта (Startpunkt),
+// а не текущее место. GPS не спрашиваем: можно посмотреть порядок остановок на карте
+// из дома или с работы и решить, кого забирать первым.
+async previewRoute() {
+  if (this._routeBusy) return;
+  const s = this.startPointCoords;
+  if (!s || !s.lat || !s.lng) { this.showToast('⚠️ Koordinaten des Startpunkts fehlen'); return; }
+  this._routeBusy = true;
+  try {
+    await this._refreshStationCoords();
+    // Всегда родной формат Google: для просмотра place_id не нужны
+    const url = this._buildRouteUrl(false, this.startPointCoords, 'native');
+    if (!url) { this.showToast('Nicht genug Koordinaten für die Route.'); return; }
+    console.log('[route] Vorschau ab Startpunkt: ' + url);
+    window.open(url, '_blank');
+  } finally { setTimeout(() => { this._routeBusy = false; }, 1500); }
+}
 // Общий сборщик точек маршрута: [{lat, lng, name}]
 _routePoints(reverse, gpsCoords, includeOrigin = true) {
   const r6 = (v) => Number(Number(v).toFixed(6));
@@ -4981,7 +5005,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 15.11.26 10.30 · Format ' + app.routeFormat);
+console.log('[app] build 04.12.26 17.05 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
