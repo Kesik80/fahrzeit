@@ -146,7 +146,8 @@ this.treffpunkt = {
   "OLGA-Park": {lat: 51.500434, lng: 6.868634},
   "P&R A42": {lat: 51.535652, lng: 7.096069},
   "P&R Herten A2": {lat: 51.572438, lng: 7.133029},
-  "Rathaus Osterfeld": {lat: 51.501029, lng: 6.889456}
+  "Rathaus Osterfeld": {lat: 51.501029, lng: 6.889456},
+  "parking Gelsenkirchen": {lat: 51.565900, lng: 7.068720}
 };
 
 // Время в пути от пункта встречи до каждого участника
@@ -216,7 +217,19 @@ this.trefftravelTimes = {
   "OLGA-Park-Phil": 5,
   "P&R A42-Phil": 20,
   "P&R Herten A2-Phil": 20,
-  "Rathaus Osterfeld-Phil": 10
+  "Rathaus Osterfeld-Phil": 10,
+  "parking Gelsenkirchen-Aleks": 20,
+  "parking Gelsenkirchen-Anatolii": 17,
+  "parking Gelsenkirchen-Andrii": 14,
+  "parking Gelsenkirchen-Dima": 9,
+  "parking Gelsenkirchen-Maikel": 27,
+  "parking Gelsenkirchen-Marvin": 27,
+  "parking Gelsenkirchen-Phil": 19,
+  "parking Gelsenkirchen-René": 27,
+  "parking Gelsenkirchen-Sergii": 17,
+  "parking Gelsenkirchen-Sergio": 20,
+  "parking Gelsenkirchen-Vasyl": 20,
+  "parking Gelsenkirchen-Friedhelm": 26
 };
 
 // Приоритетные списки остановок и попутчики
@@ -393,12 +406,28 @@ const defaultEntryMetaData = {
     "Rathaus Osterfeld": {
       "c": "2026-09-03T22:04:43.685Z",
       "u": "2026-09-12T17:46:39.078Z"
+    },
+    "parking Gelsenkirchen": {
+      "c": "2026-12-04T15:47:12.471Z",
+      "u": "2026-12-04T15:47:12.471Z"
     }
   },
   "times": {
     "tt:Maikel-Anatolii": 1,
     "tt:Phil-Anatolii": 1,
     "tt:Friedhelm-Dima": 1,
-    "treff:P&R A42-Phil": 1
+    "treff:P&R A42-Phil": 1,
+    "treff:parking Gelsenkirchen-Aleks": 1,
+    "treff:parking Gelsenkirchen-Anatolii": 1,
+    "treff:parking Gelsenkirchen-Andrii": 1,
+    "treff:parking Gelsenkirchen-Dima": 1,
+    "treff:parking Gelsenkirchen-Maikel": 1,
+    "treff:parking Gelsenkirchen-Marvin": 1,
+    "treff:parking Gelsenkirchen-Phil": 1,
+    "treff:parking Gelsenkirchen-René": 1,
+    "treff:parking Gelsenkirchen-Sergii": 1,
+    "treff:parking Gelsenkirchen-Sergio": 1,
+    "treff:parking Gelsenkirchen-Vasyl": 1,
+    "treff:parking Gelsenkirchen-Friedhelm": 1
   }
 };
