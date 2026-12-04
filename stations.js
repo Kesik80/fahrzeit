@@ -48,6 +48,7 @@ this.stations = {
   "Köln-Deutzerfeld 2": {lat: 50.944444, lng: 6.992073},
   "Köln-Kalk, Stumpfgleis": {lat: 50.931185, lng: 7.013403},
   "Lage": {lat: 51.991198, lng: 8.800968},
+  "Limburg Lahn": {lat: 0.000000, lng: 0.000000},
   "Münster (Westf)": {lat: 51.955868, lng: 7.636740},
   "Recklinghausen": {lat: 51.621831, lng: 7.206602},
   "Recklinghausen Süd": {lat: 51.568298, lng: 7.198117},
@@ -338,6 +339,10 @@ const defaultEntryMetaData = {
     "Köln-Deutzerfeld 2": {
       "c": "2026-10-24T09:04:46.158Z",
       "u": "2026-10-24T09:04:46.158Z"
+    },
+    "Limburg Lahn": {
+      "c": "2026-12-04T15:40:11.345Z",
+      "u": "2026-12-04T15:40:11.345Z"
     },
     "Recklinghausen": {
       "c": "2026-09-25T10:22:20.394Z",
