@@ -1648,6 +1648,7 @@ _srcFor(p) {
 }
 _srcForMachine() {
   const S = this._src || {}, m = this.machineStop || {};
+  if (m.isTreff) return (S.treff || {})[m.name] || null;
   if (m.stationName && S.stations && S.stations[m.stationName]) return S.stations[m.stationName];
   const first = (this.machineDestinations[0] || {}).name;
   if (m.name !== first) {
@@ -2400,7 +2401,9 @@ const hasMachineCoords = !!(this.machineStop.lat && this.machineStop.lng);
 const arrival = this.machineStop.arrivalTime;
 // Название места показываем под именем цели — по тому же правилу, что и скобки в тексте
 const isMachineDest = this.machineStop.name === ((this.machineDestinations[0] || {}).name || 'an der Maschine');
-const stationLine = (isMachineDest && this.machineStop.stationName) ? `<small class="fp-station">${esc(this.machineStop.stationName)}</small>` : '';
+const stationLine = this.machineStop.isTreff
+  ? '<small class="fp-station">Treffpunkt</small>'
+  : (isMachineDest && this.machineStop.stationName) ? `<small class="fp-station">${esc(this.machineStop.stationName)}</small>` : '';
 // Время прибытия — единственная залитая кнопка листа: с него начинается весь расчёт.
 // Сбросить его можно крестиком в углу строки или кнопкой «Löschen» в окне выбора.
 machineDiv.innerHTML = `
@@ -2419,14 +2422,36 @@ container.appendChild(machineDiv);
 
 const machineNameTrigger = machineDiv.querySelector('[data-type="machine-name"]');
 machineNameTrigger.addEventListener('click', () => {
+  // Конечной точкой может быть и Treffpunkt: две машины встречаются там
+  // и дальше едут одной. Такие пункты идут в списке после обычных целей.
+  const TREFF = '__treff__:';
+  const treffItems = Object.keys(this.treffpunkt || {})
+    .filter(n => { const c = this.treffpunkt[n]; return c && c.lat && c.lng; })
+    .map(n => ({ label: '🤝 ' + n, value: TREFF + n }));
   const items = [
     ...this.machineDestinations.map(d => ({ label: d.name, value: d.name })),
+    ...treffItems,
     { label: '➕ Ziel hinzufügen…', value: '__add_new__', addNew: true }
   ];
+  const current = this.machineStop.isTreff ? TREFF + this.machineStop.name : this.machineStop.name;
   this.showPicker('Zielort wählen', items, (val) => {
     if (val === '__add_new__') {
       this.openCoordsModal(null, false, false, false, true);
+    } else if (val.startsWith(TREFF)) {
+      const name = val.slice(TREFF.length);
+      const c = this.treffpunkt[name];
+      this.machineStop.isTreff = true;
+      this.machineStop.lat = c.lat;
+      this.machineStop.lng = c.lng;
+      this.machineStop.stationName = '';
+      this.machineStop.autoCalculated = false;
+      delete this.machineStop.coordsBase;
+      this.updateMachineName(name);
+      this.renderParticipants();
+      this.calculate();
+      this.calculateTravelTimeToMachine();
     } else {
+      delete this.machineStop.isTreff;
       const dest = this.machineDestinations.find(d => d.name === val);
       if (dest && dest.lat && dest.lng) {
         this.machineStop.lat = dest.lat;
@@ -2457,7 +2482,7 @@ machineNameTrigger.addEventListener('click', () => {
         this.calculateTravelTimeToMachine();
       }
     }
-  }, this.machineStop.name);
+  }, current);
 });
 
 const machineTimeDisplay = machineDiv.querySelector('[data-type="machine-time-display"]');
@@ -2765,6 +2790,7 @@ this.machineStop.autoCalculated = false;
 // Иначе syncCoordinates() по старому stationName переносил новую цель на прежнюю станцию
 this.machineStop.stationName = '';
 delete this.machineStop.coordsBase;
+delete this.machineStop.isTreff;
 this.closeModal(); this.saveData(); this.renderParticipants(); this.calculate();
 return;
 }
@@ -5005,7 +5031,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 05.12.26 02.15 · Format ' + app.routeFormat);
+console.log('[app] build 05.12.26 05.00 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
