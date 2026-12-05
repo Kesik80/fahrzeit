@@ -2322,7 +2322,14 @@ container.appendChild(groupDiv);
 // Event listeners для основного участника
 div.querySelector('[data-type="participant-name"]').addEventListener('click', () => {
   if (p.isTreffpunkt) {
-    const treffNames = Object.keys(this.treffpunkt);
+    // Соседние Treffpunkte (и цель, если это последний халт) не предлагаем
+    const blocked = new Set();
+    const prevP = this.participants[i - 1], nextP = this.participants[i + 1];
+    if (prevP && prevP.isTreffpunkt) blocked.add(prevP.name);
+    if (nextP && nextP.isTreffpunkt) blocked.add(nextP.name);
+    if (!nextP && this.machineStop.isTreff) blocked.add(this.machineStop.name);
+    blocked.delete(p.name);
+    const treffNames = Object.keys(this.treffpunkt).filter(n => !blocked.has(n));
     const items = treffNames.map(n => ({ label: '📍 ' + n, value: n }));
     this.showPicker('Treffpunkt wählen', items, (val) => {
       this.updateTreffpunktName(i, val);
@@ -2450,6 +2457,8 @@ machineNameTrigger.addEventListener('click', () => {
       this.openCoordsModal(null, false, false, false, true);
     } else if (val.startsWith(TREFF)) {
       const name = val.slice(TREFF.length);
+      const lastP = this.participants[this.participants.length - 1];
+      if (lastP && lastP.isTreffpunkt && lastP.name === name) { this._treffClashToast(name); return; }
       const c = this.treffpunkt[name];
       this.machineStop.isTreff = true;
       this.machineStop.lat = c.lat;
@@ -3161,8 +3170,9 @@ const usedNames = this.getAllUsedNames();
 const usedTreffpunkte = new Set(this.participants.filter(p => p.isTreffpunkt).map(p => p.name));
 const items = Object.keys(this.nameToCoordinates)
   .filter(n => !usedNames.has(n) && !this.treffpunkt[n]).sort();
+const destTreff = this.machineStop.isTreff ? this.machineStop.name : null;   // новый халт встаёт последним — прямо перед целью
 const treffItems = Object.keys(this.treffpunkt)
-  .filter(n => !usedTreffpunkte.has(n)).sort();
+  .filter(n => !usedTreffpunkte.has(n) && n !== destTreff).sort();
 this.bsOpen({
   title: 'Teilnehmer hinzufügen',
   mode: 'both',
@@ -3216,7 +3226,23 @@ this.initSortable();
 this.calculate();
 }
 // ===== Методы для Treffpunkt =====
+// Один и тот же Treffpunkt два раза подряд (в том числе последний халт и цель)
+// смысла не имеет. Через одну остановку — можно. Возвращает имя или null.
+_treffClash(list = this.participants, dest = this.machineStop) {
+  for (let i = 1; i < list.length; i++) {
+    if (list[i].isTreffpunkt && list[i - 1].isTreffpunkt && list[i].name === list[i - 1].name) return list[i].name;
+  }
+  const last = list[list.length - 1];
+  if (last && last.isTreffpunkt && dest && dest.isTreff && last.name === dest.name) return last.name;
+  return null;
+}
+_treffClashToast(name) { this.showToast(`⚠️ ${name} zweimal hintereinander – bitte anders wählen`); }
 updateTreffpunktName(index, newName) {
+{
+  const test = this.participants.map((q, j) => j === index ? { ...q, name: newName } : q);
+  const clash = this._treffClash(test);
+  if (clash) { this._treffClashToast(clash); this.renderParticipants(); return; }
+}
 const coords = this.treffpunkt[newName] || { lat: null, lng: null };
 delete this.participants[index].coordsBase;
 this.participants[index].name = newName;
@@ -4160,6 +4186,15 @@ onEnd: async evt => {
 if (evt.oldIndex !== evt.newIndex) {
   const [moved] = this.participants.splice(evt.oldIndex, 1);
   this.participants.splice(evt.newIndex, 0, moved);
+  const clash = this._treffClash();
+  if (clash) {
+    // Возвращаем как было: два одинаковых Treffpunkt подряд не допускаем
+    this.participants.splice(evt.newIndex, 1);
+    this.participants.splice(evt.oldIndex, 0, moved);
+    this.renderParticipants(); this.initSortable();
+    this._treffClashToast(clash);
+    return;
+  }
   this.updateParticipantTimes();
   this.saveData();
   this.renderParticipants();
@@ -4966,6 +5001,9 @@ this.saveData();
 this.renderParticipants();
 this.initSortable();
 this.calculate();
+// Удаление могло поставить два одинаковых Treffpunkt рядом — не мешаем, но предупреждаем
+const clash = this._treffClash();
+if (clash) setTimeout(() => this._treffClashToast(clash), 50);
 }
 
 // ── Haptic feedback ───────────────────────────────────────────────
@@ -5076,7 +5114,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 05.12.26 05.10 · Format ' + app.routeFormat);
+console.log('[app] build 05.12.26 05.15 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
