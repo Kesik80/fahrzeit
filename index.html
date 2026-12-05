@@ -744,16 +744,6 @@ body.dark .cp-sheet {
   border-bottom: 1px solid var(--border, rgba(0,0,0,0.08));
 }
 body.dark .cp-header { border-color: rgba(255,255,255,0.1) !important; }
-/* Вкладки в шапке окна выбора (например «Ziel | Treffpunkt») — как кнопки «(Ort)» */
-.cp-header.has-tabs { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.cp-tabs { display: flex; gap: 6px; flex-shrink: 0; }
-.cp-tab {
-  padding: 6px 12px; margin: 0; border: 1px solid var(--border, rgba(0,0,0,.12)); border-radius: 10px;
-  background: transparent; color: var(--muted); font-size: .85em; font-weight: 600; cursor: pointer;
-}
-.cp-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
-body.dark .cp-tab { border-color: rgba(255,255,255,0.15); }
-body.dark .cp-tab.active { border-color: var(--accent); }
 .cp-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .cp-item {
   width: 100%; padding: 15px 20px;
@@ -2442,17 +2432,12 @@ machineNameTrigger.addEventListener('click', () => {
   // Конечной точкой может быть и Treffpunkt: две машины встречаются там
   // и дальше едут одной. Такие пункты идут в списке после обычных целей.
   const TREFF = '__treff__:';
-  const treffItems = Object.keys(this.treffpunkt || {})
-    .filter(n => { const c = this.treffpunkt[n]; return c && c.lat && c.lng; })
-    .map(n => ({ label: n, value: TREFF + n }));
-  const items = [
-    ...this.machineDestinations.map(d => ({ label: d.name, value: d.name })),
-    { label: '➕ Ziel hinzufügen…', value: '__add_new__', addNew: true }
-  ];
-  // Treffpunkte — отдельной вкладкой в шапке окна
-  const tabs = treffItems.length ? [{ label: 'Ziel', items }, { label: 'Treffpunkt', items: treffItems }] : null;
-  const current = this.machineStop.isTreff ? TREFF + this.machineStop.name : this.machineStop.name;
-  this.showPicker('Zielort wählen', items, (val) => {
+  // Treffpunkt последнего халта целью быть не может (два одинаковых подряд)
+  const lastP = this.participants[this.participants.length - 1];
+  const blockedTreff = lastP && lastP.isTreffpunkt ? lastP.name : null;
+  const treffNames = Object.keys(this.treffpunkt || {})
+    .filter(n => { const c = this.treffpunkt[n]; return c && c.lat && c.lng && n !== blockedTreff; });
+  const applyDest = (val) => {
     if (val === '__add_new__') {
       this.openCoordsModal(null, false, false, false, true);
     } else if (val.startsWith(TREFF)) {
@@ -2502,7 +2487,21 @@ machineNameTrigger.addEventListener('click', () => {
         this.calculateTravelTimeToMachine();
       }
     }
-  }, current, { tabs });
+  };
+  // То же окно, что «Teilnehmer hinzufügen»: вкладки «Ziel» и «📍 Treffpunkt»
+  this.bsOpen({
+    title: 'Zielort wählen',
+    mode: 'both',
+    activeTab: this.machineStop.isTreff ? 'treff' : 'kollege',
+    tabLabels: { kollege: 'Ziel', treff: '📍 Treffpunkt' },
+    listLabel: 'Ziel wählen',
+    items: this.machineDestinations.map(d => d.name),
+    treffItems: treffNames,
+    selected: this.machineStop.isTreff ? { treff: this.machineStop.name } : { kollege: this.machineStop.name },
+    addLabels: { kollege: '＋ Ziel hinzufügen…', treff: null },
+    onAddNew: () => applyDest('__add_new__'),
+    onSelect: (name, tab) => applyDest(tab === 'treff' ? TREFF + name : name)
+  });
 });
 
 const machineTimeDisplay = machineDiv.querySelector('[data-type="machine-time-display"]');
@@ -3590,9 +3589,7 @@ this.calculate();
 }
 
 // ── Universal Custom Picker (replaces native <select>) ──────────────
-// opts.tabs = [{ label, items }] — вместо одного списка несколько вкладок в шапке;
-// открывается та, где лежит текущее значение. items тогда игнорируется.
-showPicker(title, items, onSelect, currentValue, opts = {}) {
+showPicker(title, items, onSelect, currentValue) {
   const existing = document.getElementById('cpOverlay');
   if (existing) existing.remove();
 
@@ -3613,42 +3610,12 @@ showPicker(title, items, onSelect, currentValue, opts = {}) {
 
   const header = document.createElement('div');
   header.className = 'cp-header';
-  const titleEl = document.createElement('span');
-  titleEl.textContent = title;
-  header.appendChild(titleEl);
+  header.textContent = title;
 
   const list = document.createElement('div');
   list.className = 'cp-list';
 
-  const tabs = Array.isArray(opts.tabs) && opts.tabs.length > 1 ? opts.tabs : null;
-  const valOf = (it) => typeof it === 'string' ? it : it.value;
-  let active = 0;
-  if (tabs) {
-    const hit = tabs.findIndex(t => t.items.some(it => valOf(it) === currentValue));
-    if (hit >= 0) active = hit;
-    header.classList.add('has-tabs');
-    const bar = document.createElement('div');
-    bar.className = 'cp-tabs';
-    tabs.forEach((t, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'cp-tab' + (i === active ? ' active' : '');
-      b.textContent = t.label;
-      b.addEventListener('click', () => {
-        if (i === active) return;
-        active = i;
-        bar.querySelectorAll('.cp-tab').forEach((x, j) => x.classList.toggle('active', j === i));
-        renderList(t.items);
-        list.scrollTop = 0;
-      });
-      bar.appendChild(b);
-    });
-    header.appendChild(bar);
-  }
-
-  const renderList = (arr) => {
-  list.innerHTML = '';
-  arr.forEach(item => {
+  items.forEach(item => {
     const val = typeof item === 'string' ? item : item.value;
     const label = typeof item === 'string' ? item : item.label;
     const isAddNew = typeof item === 'object' && item.addNew;
@@ -3667,8 +3634,6 @@ showPicker(title, items, onSelect, currentValue, opts = {}) {
     });
     list.appendChild(btn);
   });
-  };
-  renderList(tabs ? tabs[active].items : items);
 
   const footer = document.createElement('div');
   footer.className = 'cp-footer';
@@ -3693,7 +3658,7 @@ showPicker(title, items, onSelect, currentValue, opts = {}) {
 // ── Universal Bottom Sheet ────────────────────────────────────────────────
 bsOpen(config) {
   this._bsConfig = config;
-  this._bsActiveTab = config.mode === 'treff' ? 'treff' : 'kollege';
+  this._bsActiveTab = config.activeTab || (config.mode === 'treff' ? 'treff' : 'kollege');
 
   const isDark = document.body.classList.contains('dark');
   const surf = isDark ? '#242424' : '#f5f5f5';
@@ -3735,7 +3700,8 @@ bsOpen(config) {
       const btn = document.createElement('button');
       const isActive = tab === this._bsActiveTab;
       btn.style.cssText = `flex:1;padding:9px 12px;border-radius:10px;border:1.5px solid ${isActive ? primary : bord};font-size:0.88em;font-weight:600;cursor:pointer;background:${isActive ? primary : 'transparent'};color:${isActive ? '#fff' : txt};display:flex;align-items:center;justify-content:center;gap:5px;`;
-      btn.innerHTML = tab === 'kollege' ? 'Kollege' : '📍 Treffpunkt';
+      const tl = config.tabLabels || {};
+      btn.textContent = tab === 'kollege' ? (tl.kollege || 'Kollege') : (tl.treff || '📍 Treffpunkt');
       btn.id = tab === 'kollege' ? 'bsTabKollege' : 'bsTabTreff';
       btn.onclick = () => this.bsSwitchTab(tab);
       tabs.appendChild(btn);
@@ -3811,19 +3777,26 @@ bsRenderList() {
   if (label) label.textContent = isKollege ? (cfg.listLabel || 'Teilnehmer wählen') : 'Treffpunkt wählen';
   const items = isKollege ? (cfg.items || []) : (cfg.treffItems || []);
 
+  const sel = (cfg.selected || {})[this._bsActiveTab];
   items.forEach((name, i) => {
     const btn = document.createElement('button');
     const isLast = i === items.length - 1;
-    btn.style.cssText = `width:100%;padding:15px 24px;border:none;border-bottom:${isLast ? 'none' : '1px solid ' + bord};background:transparent;font-size:1em;text-align:left;cursor:pointer;color:${txt};display:block;box-sizing:border-box;`;
-    btn.textContent = name;
+    const isSel = sel != null && name === sel;
+    btn.style.cssText = `width:100%;padding:15px 24px;border:none;border-bottom:${isLast ? 'none' : '1px solid ' + bord};background:transparent;font-size:1em;text-align:left;cursor:pointer;color:${txt};display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;font-weight:${isSel ? 700 : 400};`;
+    const lab = document.createElement('span');
+    lab.textContent = name;
+    btn.appendChild(lab);
+    if (isSel) { const ck = document.createElement('span'); ck.textContent = '✓'; ck.style.color = primary; btn.appendChild(ck); }
     btn.onclick = () => { this.bsClose(); cfg.onSelect(name, this._bsActiveTab); };
     list.appendChild(btn);
   });
 
-  // Кнопка добавить новый
+  // Кнопка добавить новый (addLabels[tab] === null — без неё)
+  const al = cfg.addLabels || {};
+  if (al[this._bsActiveTab] === null) return;
   const addBtn = document.createElement('button');
   addBtn.style.cssText = `width:100%;padding:15px 24px;border:none;border-top:1px solid ${bord};background:transparent;font-size:0.93em;font-weight:500;text-align:left;cursor:pointer;color:${primary};display:block;box-sizing:border-box;`;
-  addBtn.textContent = isKollege ? '＋ Neue Person…' : '＋ Neuer Treffpunkt…';
+  addBtn.textContent = al[this._bsActiveTab] || (isKollege ? '＋ Neue Person…' : '＋ Neuer Treffpunkt…');
   addBtn.onclick = () => {
     this.bsClose();
     if (cfg.onAddNew) {
@@ -5114,7 +5087,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 05.12.26 05.15 · Format ' + app.routeFormat);
+console.log('[app] build 05.12.26 05.25 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
