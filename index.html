@@ -1186,7 +1186,7 @@ title="Bearbeitungsmodus" data-svg-icon="editor" data-svg-size="32">
 </button>
 <!-- Просмотр маршрута от точки старта (а не от текущего места): чтобы на карте
      прикинуть, кого забирать первым -->
-<button class="route-preview" id="btnRoutePreview" title="Route ansehen (ab Startpunkt)" data-svg-icon="map" data-svg-size="28">
+<button class="route-preview" id="btnRoutePreview" title="Route ansehen (ab Startpunkt)" data-svg-icon="route-pins" data-svg-size="28">
 
 </button>
 <button class="route-back" title="Route zurück" data-svg-icon="route-return" data-svg-size="28">
@@ -5005,7 +5005,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 04.12.26 17.05 · Format ' + app.routeFormat);
+console.log('[app] build 05.12.26 02.15 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
