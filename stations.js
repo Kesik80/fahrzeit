@@ -40,7 +40,7 @@ this.stations = {
   "Hamm": {lat: 51.672751, lng: 7.811458},
   "Heiger": {lat: 50.741346, lng: 8.220956},
   "Holzwickede": {lat: 51.505033, lng: 7.619762},
-  "Köln Bonntor": {lat: 50.917057, lng: 6.949098},
+  "Köln Bonntor": {lat: 50.917379, lng: 6.948700},
   "Köln Kalk Nord": {lat: 50.940035, lng: 7.015802},
   "Köln Kalk Süden": {lat: 50.947590, lng: 7.012243},
   "Köln Longerich": {lat: 50.997722, lng: 6.900617},
@@ -343,7 +343,7 @@ const defaultEntryMetaData = {
     },
     "Köln Bonntor": {
       "c": "2026-09-15T02:50:59.677Z",
-      "u": "2026-09-15T02:51:34.570Z"
+      "u": "2026-12-06T16:04:16.085Z"
     },
     "Köln Longerich": {
       "c": "2026-12-02T10:09:07.279Z",
