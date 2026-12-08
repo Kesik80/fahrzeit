@@ -17,6 +17,7 @@ const defaultCoords = {
 // реестр станций
 this.stations = {
   "Aachen": {lat: 50.773630, lng: 6.123612},
+  "Altenhundem": {lat: 51.099143, lng: 8.068086},
   "Bestwig": {lat: 51.363982, lng: 8.404840},
   "Dortmund Obereving": {lat: 51.540635, lng: 7.478439},
   "Dortmund Scharnhorst": {lat: 51.540518, lng: 7.539555},
@@ -300,6 +301,10 @@ const defaultEntryMetaData = {
     "Aachen": {
       "c": "2026-10-19T12:55:44.371Z",
       "u": "2026-10-19T12:55:44.371Z"
+    },
+    "Altenhundem": {
+      "c": "2026-12-08T10:09:29.297Z",
+      "u": "2026-12-08T10:09:29.297Z"
     },
     "Bestwig": {
       "c": "2026-10-25T19:28:40.237Z",
