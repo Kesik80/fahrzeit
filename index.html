@@ -1016,6 +1016,18 @@ cursor: pointer;
 .wx-row span { color: var(--muted); }
 .wx-row b { text-align: right; font-weight: 600; }
 .wx-note { font-size: .75em; color: var(--muted); padding: 10px 0 2px; }
+.wx-explain { margin: 4px 0 14px; font-size: .88em; line-height: 1.45; color: var(--muted); }
+.wx-explain b { color: var(--text); }
+.wx-stepper { display: flex; align-items: center; justify-content: center; gap: 18px; }
+.wx-sheet .wx-step { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--hair); color: var(--text); font-size: 1.5em; cursor: pointer; }
+.wx-val { min-width: 120px; text-align: center; }
+.wx-num { display: block; font-size: 2em; font-weight: 700; color: #1f8bd6; }
+.wx-min { display: block; font-size: .78em; color: var(--muted); min-height: 1.2em; }
+.wx-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 14px 0 2px; }
+.wx-chip, .wx-step { width: auto; margin: 0; flex: 0 0 auto; box-shadow: none; }
+.wx-chip:hover, .wx-chip:focus { background: transparent; }
+.wx-chip { padding: 6px 12px; border-radius: 10px; border: 1px solid var(--hair); background: transparent; color: var(--muted); font-size: .85em; font-weight: 600; cursor: pointer; }
+.wx-sheet .wx-chip.active { border-color: #1f8bd6; color: #1f8bd6; background: rgba(31,139,214,.1); }
 .wx-actions { padding: 10px 16px 18px; display: flex; flex-direction: column; gap: 8px; }
 .wx-toggle { width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid #1f8bd6; background: #1f8bd6; color: #fff; font-size: .95em; font-weight: 600; cursor: pointer; }
 .wx-toggle.is-on { background: transparent; color: #1f8bd6; }
@@ -1563,9 +1575,9 @@ try {
 // ---- Режим «Regen» для последнего отрезка (последний попутчик → цель) ----
 // Только этот отрезок: он самый длинный, и на нём в дождь едешь заметно медленнее.
 // При включённом режиме: Google считает с запасом (traffic_model=pessimistic)
-// и сверху добавляется свой процент (по умолчанию 10 %, долгое нажатие — изменить).
+// и сверху добавляется свой процент (по умолчанию 0 %, долгое нажатие — изменить).
 _rainPct() {
-  let v = 10;
+  let v = 0;
   try { const x = parseInt(localStorage.getItem('fahrzeitRainPct'), 10); if (Number.isFinite(x)) v = x; } catch (e) {}
   return Math.min(50, Math.max(0, v));
 }
@@ -1581,7 +1593,8 @@ toggleRain(on = !this.machineStop.rain) {
   this.renderParticipants();
   this.calculate();
   if (on) {
-    this.showToast(`🌧️ Regen: +${this._rainPct()} % auf der letzten Strecke`);
+    const pct = this._rainPct();
+    this.showToast(pct ? `🌧️ Regen: Google mit Reserve + ${pct} %` : '🌧️ Regen: Google mit Reserve');
     // Google заново, уже в режиме «pessimistic»
     if (this.machineStop.lat && this.machineStop.lng) this.calculateTravelTimeToMachine();
   } else {
@@ -1652,6 +1665,52 @@ async _checkWeather() {
   } catch (e) {
     console.warn('[wetter] ' + e.message);   // нет прогноза — просто без подсказки
   } finally { if (this._wxBusy === key) this._wxBusy = null; }
+}
+// Окно настройки процента «Regen» — в стиле остальных окон (вместо системного prompt)
+_showRainPctSheet() {
+  document.getElementById('wxOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'wxOverlay';
+  ov.className = 'cp-overlay open';
+  const close = () => { ov.classList.add('closing'); setTimeout(() => ov.remove(), 240); };
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  let val = this._rainPct();
+  const base = this.machineStop.time || 0;
+  const sheet = document.createElement('div');
+  sheet.className = 'cp-sheet wx-sheet';
+  sheet.innerHTML = `
+    <div class="cp-handle"></div>
+    <div class="cp-header">🌧️ Regen-Zuschlag</div>
+    <div class="wx-body">
+      <p class="wx-explain">Bei starkem Regen fährst du langsamer. Dieser Zuschlag verlängert nur die letzte Strecke (letzter Mitfahrer → Ziel), wenn „Regen“ eingeschaltet ist. Google rechnet dann ohnehin schon mit Reserve – <b>0 %</b> heißt: nur diese Reserve, nichts extra.</p>
+      <div class="wx-stepper">
+        <button type="button" class="wx-step" data-d="-5" aria-label="5 % weniger">−</button>
+        <div class="wx-val"><span class="wx-num"></span><small class="wx-min"></small></div>
+        <button type="button" class="wx-step" data-d="5" aria-label="5 % mehr">+</button>
+      </div>
+      <div class="wx-chips">${[0, 5, 10, 15, 20].map(v => `<button type="button" class="wx-chip" data-v="${v}">${v} %</button>`).join('')}</div>
+    </div>
+    <div class="wx-actions">
+      <button type="button" class="wx-toggle">Speichern</button>
+      <button type="button" class="cp-cancel">Abbrechen</button>
+    </div>`;
+  const paint = () => {
+    sheet.querySelector('.wx-num').textContent = val + ' %';
+    sheet.querySelector('.wx-min').textContent = base ? `+${Math.ceil(base * val / 100)} Min. bei ${base} Min.` : '';
+    sheet.querySelectorAll('.wx-chip').forEach(c => c.classList.toggle('active', +c.dataset.v === val));
+  };
+  sheet.querySelectorAll('.wx-step').forEach(b => b.addEventListener('click', () => { val = Math.min(50, Math.max(0, val + (+b.dataset.d))); paint(); }));
+  sheet.querySelectorAll('.wx-chip').forEach(b => b.addEventListener('click', () => { val = +b.dataset.v; paint(); }));
+  sheet.querySelector('.wx-toggle').addEventListener('click', () => {
+    try { localStorage.setItem('fahrzeitRainPct', String(val)); } catch (e) {}
+    close();
+    this.renderParticipants(); this.calculate();
+    this.showToast(`🌧️ Regen-Zuschlag: ${val} %`);
+  });
+  sheet.querySelector('.cp-cancel').addEventListener('click', close);
+  paint();
+  ov.appendChild(sheet);
+  document.body.appendChild(ov);
 }
 // Окно с прогнозом: что ожидается, когда и где, и кнопка «Regen» вкл/выкл
 _showWeatherInfo() {
@@ -2579,7 +2638,7 @@ machineDiv.innerHTML = `
 </div>
 <button class="coords-icon fp-tool${hasMachineCoords ? '' : ' is-missing'}" data-type="machine-coords" aria-label="Maschinenkoordinaten bearbeiten" title="Koordinaten bearbeiten">${pinSvg}</button>
 <button class="calc-route-icon fp-tool${this.machineStop.autoCalculated ? ' is-on' : ''}" data-type="calc-route" aria-label="Fahrtzeit berechnen" title="Fahrtzeit vom letzten Halt berechnen">${legSvg}</button>
-<button class="rain-btn fp-tool${this.machineStop.rain ? ' is-on' : ''}" data-type="rain" aria-pressed="${this.machineStop.rain ? 'true' : 'false'}" aria-label="Regen-Zuschlag" title="Regen: +${this._rainPct()} % auf der letzten Strecke · lange drücken = Prozent ändern">${Icons.get('rain')}</button>
+<button class="rain-btn fp-tool${this.machineStop.rain ? ' is-on' : ''}" data-type="rain" aria-pressed="${this.machineStop.rain ? 'true' : 'false'}" aria-label="Regen-Zuschlag" title="Regen-Zuschlag auf der letzten Strecke · lange drücken = Prozent einstellen">${Icons.get('rain')}</button>
 ${arrival ? '<button class="time-remove" aria-label="Ankunftszeit löschen" title="Ankunftszeit löschen"></button>' : ''}
 `;
 container.appendChild(machineDiv);
@@ -2672,16 +2731,7 @@ machineDiv.querySelector('[data-type="calc-route"]').addEventListener('click', (
   let t = null, long = false;
   rb.addEventListener('pointerdown', () => {
     long = false;
-    t = setTimeout(() => {
-      long = true;
-      const v = prompt('Regen-Zuschlag in Prozent (0–50):', String(this._rainPct()));
-      if (v === null) return;
-      const n = parseInt(v, 10);
-      if (!Number.isFinite(n) || n < 0 || n > 50) { this.showToast('Bitte eine Zahl von 0 bis 50 eingeben.'); return; }
-      try { localStorage.setItem('fahrzeitRainPct', String(n)); } catch (e) {}
-      this.renderParticipants(); this.calculate();
-      this.showToast(`🌧️ Regen-Zuschlag: ${n} %`);
-    }, 700);
+    t = setTimeout(() => { long = true; this._showRainPctSheet(); }, 700);
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => rb.addEventListener(ev, () => clearTimeout(t)));
   rb.addEventListener('click', () => { if (long) { long = false; return; } this.toggleRain(); });
@@ -5270,7 +5320,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 11.12.26 20.35 · Format ' + app.routeFormat);
+console.log('[app] build 11.12.26 20.40 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
