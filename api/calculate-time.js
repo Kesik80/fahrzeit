@@ -17,7 +17,9 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { originLat, originLng, destLat, destLng, departureTime } = req.body || {};
+    const { originLat, originLng, destLat, destLng, departureTime, trafficModel } = req.body || {};
+    // «pessimistic» — время с запасом, как в плохой день (режим «Regen» в приложении)
+    const model = ['best_guess', 'pessimistic', 'optimistic'].includes(trafficModel) ? trafficModel : 'best_guess';
 
     // Проверяем именно «есть ли число», а не «истинно ли оно»:
     // при !originLat координата 0 (экватор / нулевой меридиан) считалась
@@ -62,7 +64,7 @@ export default async function handler(req, res) {
       `&destinations=${encodeURIComponent(destination)}` +
       `&mode=driving` +
       `&departure_time=${depTime}` +
-      `&traffic_model=best_guess` +
+      `&traffic_model=${model}` +
       `&language=de` +
       `&key=${apiKey}`;
 
