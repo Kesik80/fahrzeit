@@ -1010,6 +1010,16 @@ cursor: pointer;
 .fp-tool.rain-btn { color: #9aa0a6; }
 .fp-tool.rain-btn.is-on { color: #1f8bd6; background: rgba(31,139,214,.12); }
 .fp-rain-extra { display: block; font-size: .72em; color: #1f8bd6; line-height: 1.1; }
+.fp-weather.is-on { background: #1f8bd6; color: #fff; border-color: #1f8bd6; }
+.wx-body { padding: 6px 20px 4px; }
+.wx-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--hair); font-size: .92em; }
+.wx-row span { color: var(--muted); }
+.wx-row b { text-align: right; font-weight: 600; }
+.wx-note { font-size: .75em; color: var(--muted); padding: 10px 0 2px; }
+.wx-actions { padding: 10px 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.wx-toggle { width: 100%; padding: 13px; border-radius: 12px; border: 1.5px solid #1f8bd6; background: #1f8bd6; color: #fff; font-size: .95em; font-weight: 600; cursor: pointer; }
+.wx-toggle.is-on { background: transparent; color: #1f8bd6; }
+.wx-actions .cp-cancel { margin: 0; }
 .fp-weather {
   display: table; margin-top: 3px; padding: 2px 8px; border-radius: 10px;
   border: 1px solid rgba(31,139,214,.45); background: rgba(31,139,214,.08); color: #1f8bd6;
@@ -1629,12 +1639,55 @@ async _checkWeather() {
     else if (rain >= 4 || has(65, 82, 95, 96, 99)) val = { icon: '🌧️', text: 'Starkregen' };
     else if (rain >= 1.5 || has(63, 81)) val = { icon: '🌦️', text: 'Regen' };
     else if (has(45, 48)) val = { icon: '🌫️', text: 'Nebel' };
-    if (val && at) val.at = at.slice(11, 16);
+    if (val) {
+      if (at) val.at = at.slice(11, 16);
+      val.rain = Math.round(rain * 10) / 10;
+      val.snow = Math.round(snow * 10) / 10;
+      val.from = iso(h0).slice(11, 16);
+      val.to = iso(new Date(legEnd)).slice(11, 13) + ':' + String(new Date(legEnd).getMinutes()).padStart(2, '0');
+      val.checked = new Date(now).toTimeString().slice(0, 5);
+    }
     this._wxCache[key] = { at: now, val };
     this._setWeather(val);
   } catch (e) {
     console.warn('[wetter] ' + e.message);   // нет прогноза — просто без подсказки
   } finally { if (this._wxBusy === key) this._wxBusy = null; }
+}
+// Окно с прогнозом: что ожидается, когда и где, и кнопка «Regen» вкл/выкл
+_showWeatherInfo() {
+  const wx = this._weather;
+  if (!wx) return;
+  document.getElementById('wxOverlay')?.remove();
+  const ov = document.createElement('div');
+  ov.id = 'wxOverlay';
+  ov.className = 'cp-overlay open';
+  const close = () => { ov.classList.add('closing'); setTimeout(() => ov.remove(), 240); };
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+  const sheet = document.createElement('div');
+  sheet.className = 'cp-sheet wx-sheet';
+  const row = (k, v) => `<div class="wx-row"><span>${k}</span><b>${v}</b></div>`;
+  const on = !!this.machineStop.rain;
+  const extra = this._rainExtra();
+  const from = this.participants.filter(p => p.name).slice(-1)[0];
+  sheet.innerHTML = `
+    <div class="cp-handle"></div>
+    <div class="cp-header">${wx.icon} ${this._esc(wx.text)}${wx.at ? ' ~' + this._esc(wx.at) : ''}</div>
+    <div class="wx-body">
+      ${row('Strecke', `${this._esc(from ? from.name : (this.startPoint || 'Start'))} → ${this._esc(this.machineStop.name || 'Ziel')}`)}
+      ${row('Zeitraum', `${this._esc(wx.from || '?')}–${this._esc(wx.to || '?')}`)}
+      ${row('Niederschlag', `bis ${wx.rain ?? 0} mm/h`)}
+      ${wx.snow ? row('Schnee', `bis ${wx.snow} cm/h`) : ''}
+      ${row('Regen-Zuschlag', on ? `an · ${this._rainPct()} %${extra ? ` (+${extra} Min.)` : ''} + Google mit Reserve` : 'aus')}
+      <div class="wx-note">Prognose: Open-Meteo, 3 Punkte entlang der Strecke · Stand ${this._esc(wx.checked || '')}</div>
+    </div>
+    <div class="wx-actions">
+      <button type="button" class="wx-toggle${on ? ' is-on' : ''}">${on ? '☀️ Zuschlag ausschalten' : '🌧️ Zuschlag einschalten'}</button>
+      <button type="button" class="cp-cancel">Schließen</button>
+    </div>`;
+  sheet.querySelector('.wx-toggle').addEventListener('click', () => { close(); this.toggleRain(!on); });
+  sheet.querySelector('.cp-cancel').addEventListener('click', close);
+  ov.appendChild(sheet);
+  document.body.appendChild(ov);
 }
 _setWeather(val) {
   const same = JSON.stringify(val) === JSON.stringify(this._weather || null);
@@ -2508,9 +2561,9 @@ const arrival = this.machineStop.arrivalTime;
 // Название места показываем под именем цели — по тому же правилу, что и скобки в тексте
 const isMachineDest = this.machineStop.name === ((this.machineDestinations[0] || {}).name || 'an der Maschine');
 const rainExtra = this._rainExtra();
-// Подсказка прогноза — только пока режим «Regen» выключен; тап включает его
-const wx = !this.machineStop.rain && this._weather;
-const wxLine = wx ? `<span class="fp-weather" data-type="weather-hint" role="button" tabindex="0" title="Regen-Zuschlag einschalten">${wx.icon} ${esc(wx.text)}${wx.at ? ' ~' + esc(wx.at) : ''}</span>` : '';
+// Плашка прогноза под целью; тап открывает подробности (там же вкл/выкл «Regen»)
+const wx = this._weather;
+const wxLine = wx ? `<span class="fp-weather${this.machineStop.rain ? ' is-on' : ''}" data-type="weather-hint" role="button" tabindex="0" title="Wetter auf der letzten Strecke">${wx.icon} ${esc(wx.text)}${wx.at ? ' ~' + esc(wx.at) : ''}</span>` : '';
 const stationLine = this.machineStop.isTreff
   ? '<small class="fp-station">Treffpunkt</small>'
   : (isMachineDest && this.machineStop.stationName) ? `<small class="fp-station">${esc(this.machineStop.stationName)}</small>` : '';
@@ -2634,7 +2687,7 @@ machineDiv.querySelector('[data-type="calc-route"]').addEventListener('click', (
   rb.addEventListener('click', () => { if (long) { long = false; return; } this.toggleRain(); });
   const wh = machineDiv.querySelector('[data-type="weather-hint"]');
   // Подсказка лежит внутри строки с названием — клик не должен открывать выбор цели
-  if (wh) wh.addEventListener('click', (e) => { e.stopPropagation(); this.toggleRain(true); });
+  if (wh) wh.addEventListener('click', (e) => { e.stopPropagation(); this._showWeatherInfo(); });
 }
 // Карточка сообщения статичная — здесь только приводим её в соответствие с данными
 document.getElementById('farewellLabel').textContent = this.farewell || '';
@@ -5217,7 +5270,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 11.12.26 20.10 · Format ' + app.routeFormat);
+console.log('[app] build 11.12.26 20.35 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
