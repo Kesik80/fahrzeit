@@ -1588,7 +1588,26 @@ _rainExtra() {
 // Минуты последнего отрезка с учётом «Regen» — везде, где считается общее время
 _machineLeg() { return (this.machineStop.time || 0) + this._rainExtra(); }
 toggleRain(on = !this.machineStop.rain) {
-  this.machineStop.rain = !!on;
+  const m = this.machineStop;
+  if (!!on === !!m.rain) return;
+  if (on) {
+    // Запоминаем время отрезка до «Regen», чтобы при выключении вернуть его точно
+    m.preRain = { time: m.time, autoCalculated: !!m.autoCalculated, hasTraffic: !!m.hasTraffic,
+                  trafficDeltaMin: m.trafficDeltaMin || 0, legKey: this._legKey(this._machineOrigin(), m) };
+  }
+  m.rain = !!on;
+  let restored = false;
+  if (!on && m.preRain) {
+    // Тот же отрезок (участники и цель не менялись) — просто возвращаем прежнее время
+    if (m.preRain.legKey && m.preRain.legKey === this._legKey(this._machineOrigin(), m)) {
+      m.time = m.preRain.time;
+      m.autoCalculated = m.preRain.autoCalculated;
+      m.hasTraffic = m.preRain.hasTraffic;
+      m.trafficDeltaMin = m.preRain.trafficDeltaMin;
+      restored = true;
+    }
+    delete m.preRain;
+  }
   this.saveData();
   this.renderParticipants();
   this.calculate();
@@ -1598,8 +1617,9 @@ toggleRain(on = !this.machineStop.rain) {
     // Google заново, уже в режиме «pessimistic»
     if (this.machineStop.lat && this.machineStop.lng) this.calculateTravelTimeToMachine();
   } else {
-    this.showToast('☀️ Regen-Zuschlag aus');
-    if (this.machineStop.autoCalculated && this.machineStop.lat && this.machineStop.lng) this.calculateTravelTimeToMachine();
+    this.showToast(restored ? `☀️ Regen aus · wieder ${m.time} Min.` : '☀️ Regen-Zuschlag aus');
+    // Отрезок с тех пор поменялся — считаем заново обычным способом
+    if (!restored && m.autoCalculated && m.lat && m.lng) this.calculateTravelTimeToMachine();
   }
 }
 // ---- Прогноз погоды на время последнего отрезка (Open-Meteo, без ключа) ----
@@ -3791,7 +3811,10 @@ if (!from || !from.lat || !from.lng) {
 }
 try {
   if (!batch) this.showToast('🔄 Fahrtzeit wird berechnet…');
-  const { data, dep } = await this._askLeg(from, m, m.time || 20, 0, m.rain ? 'pessimistic' : undefined);
+  const model = m.rain ? 'pessimistic' : undefined;
+  const { data, dep } = await this._askLeg(from, m, m.time || 20, 0, model);
+  // Пока ждали Google, «Regen» успели переключить — этот ответ уже не к месту
+  if ((m.rain ? 'pessimistic' : undefined) !== model) return 'skip';
   m.time = data.duration.minutes;
   m.autoCalculated = true;
   m.legKey = this._legKey(from, m);
@@ -4133,6 +4156,7 @@ const save = () => {
     this.machineStop.autoCalculated = false;
     this.machineStop.hasTraffic = false;
     this.machineStop.trafficDeltaMin = 0;
+    delete this.machineStop.preRain;   // время задано вручную — возвращать прежнее уже нечего
   }
   this.saveData(); this.renderParticipants(); this.calculate();
 };
@@ -5320,7 +5344,7 @@ document.addEventListener('DOMContentLoaded', () => {
 window.app = new FahrzeitRechner();
 window._appInstance = app;
 // По этой строке в логе видно, какая сборка реально работает на телефоне
-console.log('[app] build 11.12.26 20.40 · Format ' + app.routeFormat);
+console.log('[app] build 11.12.26 20.45 · Format ' + app.routeFormat);
 app.loadStations();
 app._initShareButtons();
 // Строка «Abfahrt … in …» идёт вместе с часами: раз в полминуты и при возврате в приложение
