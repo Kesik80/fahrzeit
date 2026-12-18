@@ -275,7 +275,7 @@ const defaultMachineDestinationsData = [
   { name: "InnoTrans Messe Berlin", lat: 52.501243, lng: 13.274211 },
   { name: "Flair Hotel Grüner Baum", lat: 47.940288, lng: 8.500718 },
   { name: "Hotel Restaurant Lindenhof", lat: 47.930007, lng: 8.446988 },
-  { name: "Party", lat: null, lng: null }
+  { name: "Party", lat: 51.393357, lng: 7.078747 }
 ];
 
 // Служебный блок редактора: когда запись добавлена (c) и изменена (u).
